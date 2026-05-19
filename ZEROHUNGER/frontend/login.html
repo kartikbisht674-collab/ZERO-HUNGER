@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Zero Hunger</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <img
+      class="small-hero"
+      src="https://images.unsplash.com/photo-1469571486292-b53601020f90?auto=format&fit=crop&w=1200&q=80"
+      alt="Community food support volunteers"
+    >
+    <h2>Login</h2>
+    <p class="lead">Welcome back! Log in and continue helping your community.</p>
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button id="loginBtn" onclick="login()">Login</button>
+    <button class="secondary" onclick="window.location.href='./register.html'">Go to Register</button>
+    <p id="msg" class="message"></p>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+<script>
+  async function login() {
+    const loginBtn = document.getElementById("loginBtn");
+    try {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value.trim();
+      if (!email || !password) throw new Error("Please enter email and password");
+      setButtonLoading(loginBtn, true, "Logging in...");
+      const body = await api.postJson("/api/auth/login", {
+        email,
+        password
+      });
+      saveUser(body);
+      showToast("Login successful");
+      if (body.role === "DONOR") window.location.href = "./donor-dashboard.html";
+      else if (body.role === "NGO") window.location.href = "./ngo-dashboard.html";
+      else window.location.href = "./food-listing.html";
+    } catch (e) {
+      showMessage("msg", e.message, true);
+      showToast(e.message, true);
+    } finally {
+      setButtonLoading(loginBtn, false);
+    }
+  }
+</script>
+</body>
+</html>

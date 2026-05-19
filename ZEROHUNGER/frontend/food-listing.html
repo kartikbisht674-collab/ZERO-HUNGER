@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Food Listing</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <img
+      class="small-hero"
+      src="https://images.unsplash.com/photo-1599058917212-d750089bc07e?auto=format&fit=crop&w=1200&q=80"
+      alt="Packed food meals ready for distribution"
+    >
+    <h2>Food Listing</h2>
+    <p class="lead">Browse colorful food cards and accept what you can collect.</p>
+    <input id="searchInput" placeholder="Search by food or donor..." oninput="renderFoods()">
+    <div class="toolbar">
+      <button class="chip active" data-filter="ALL" onclick="setFilter('ALL')">All</button>
+      <button class="chip" data-filter="AVAILABLE" onclick="setFilter('AVAILABLE')">Available</button>
+      <button class="chip" data-filter="ACCEPTED" onclick="setFilter('ACCEPTED')">Accepted</button>
+    </div>
+    <div class="top-actions">
+      <button id="dashboardBtn" class="secondary">Dashboard</button>
+      <button class="secondary" onclick="logout()">Logout</button>
+    </div>
+    <p id="msg" class="message"></p>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="card dashboard-tile">
+      <h3>NGOs</h3>
+      <p class="dashboard-value" id="ngoCount">0</p>
+      <p class="dashboard-note">Rescue teams currently active</p>
+    </div>
+    <div class="card dashboard-tile">
+      <h3>Restaurants</h3>
+      <p class="dashboard-value" id="restaurantCount">0</p>
+      <p class="dashboard-note">Food partner outlets donating meals</p>
+    </div>
+    <div class="card dashboard-tile">
+      <h3>People Donating</h3>
+      <p class="dashboard-value" id="donorCount">0</p>
+      <p class="dashboard-note">Individual supporters helping nearby</p>
+    </div>
+  </div>
+
+  <div class="location-panel card">
+    <h3>Food Pickup Location Path</h3>
+    <p class="dashboard-note">Use this path to quickly identify where food is available and collect on time.</p>
+    <div class="location-map-wrap">
+      <img
+        class="location-map"
+        src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1200&q=80"
+        alt="Map and location marker for food pickup"
+      >
+    </div>
+    <div class="location-actions">
+      <a class="link-button" href="https://www.google.com/maps/search/food+donation+near+me" target="_blank" rel="noopener noreferrer">Open Nearby Food Pickup Map</a>
+    </div>
+    <ul class="location-list">
+      <li>Step 1: Filter by <strong>Available</strong> food items.</li>
+      <li>Step 2: Open map and choose nearest donor point.</li>
+      <li>Step 3: Accept item and coordinate pickup quickly.</li>
+    </ul>
+  </div>
+  <div id="foodGrid" class="grid"></div>
+</div>
+
+<script src="./app.js"></script>
+<script>
+  const user = getUser();
+  if (!user) window.location.href = "./login.html";
+  let allFoods = [];
+  let currentFilter = "ALL";
+
+  document.getElementById("dashboardBtn").onclick = () => {
+    if (user.role === "DONOR") window.location.href = "./donor-dashboard.html";
+    else if (user.role === "NGO") window.location.href = "./ngo-dashboard.html";
+    else window.location.href = "./index.html";
+  };
+
+  function imageSrc(item) {
+    if (!item.imageUrl) {
+      return "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80";
+    }
+    return item.imageUrl.startsWith("http") ? item.imageUrl : `${API_BASE}${item.imageUrl}`;
+  }
+
+  function cardHtml(item) {
+    const canAccept = user.role === "NGO" && item.status === "AVAILABLE";
+    const src = imageSrc(item);
+    const pickupAddress = item.location || item.address || "Location shared after acceptance";
+    return `
+      <div class="card">
+        <img class="food-image" src="${src}" alt="${item.foodName}">
+        <h3>${item.foodName}</h3>
+        <p><strong>Donor:</strong> ${item.donorName}</p>
+        <p><strong>Quantity:</strong> ${item.quantity}</p>
+        <p><strong>Expiry:</strong> ${new Date(item.expiryTime).toLocaleString()}</p>
+        <p><strong>Pickup:</strong> ${pickupAddress}</p>
+        <p><strong>Status:</strong> ${item.status}</p>
+        ${canAccept ? `<button class="success" onclick="acceptFood(${item.id}, this)">Accept</button>` : ""}
+      </div>
+    `;
+  }
+
+  function updateDashboard() {
+    const uniqueDonors = new Set(allFoods.map((item) => item.donorName).filter(Boolean));
+    const estimatedRestaurants = allFoods.filter((item) => /restaurant|hotel|cafe|kitchen/i.test(item.donorName || "")).length;
+    const activeNgos = allFoods.filter((item) => item.status === "ACCEPTED").length;
+
+    document.getElementById("donorCount").textContent = uniqueDonors.size;
+    document.getElementById("restaurantCount").textContent = estimatedRestaurants;
+    document.getElementById("ngoCount").textContent = activeNgos;
+  }
+
+  function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.filter === filter);
+    });
+    renderFoods();
+  }
+
+  function renderFoods() {
+    const query = document.getElementById("searchInput").value.trim().toLowerCase();
+    const filtered = allFoods.filter((item) => {
+      const byStatus = currentFilter === "ALL" || item.status === currentFilter;
+      const byText =
+        item.foodName.toLowerCase().includes(query) ||
+        item.donorName.toLowerCase().includes(query);
+      return byStatus && byText;
+    });
+    document.getElementById("foodGrid").innerHTML = filtered.map(cardHtml).join("");
+    if (!filtered.length) {
+      document.getElementById("foodGrid").innerHTML = `<div class="card"><p>No food items match your filter.</p></div>`;
+    }
+  }
+
+  async function loadFoods() {
+    try {
+      allFoods = await api.get("/api/foods");
+      updateDashboard();
+      renderFoods();
+    } catch (e) {
+      showMessage("msg", e.message, true);
+      showToast(e.message, true);
+    }
+  }
+
+  async function acceptFood(id, btn) {
+    try {
+      setButtonLoading(btn, true, "Accepting...");
+      await api.postForm(`/api/ngo/accept/${id}?ngoId=${user.id}`, new FormData());
+      showMessage("msg", "Food accepted successfully");
+      showToast("Food accepted");
+      await loadFoods();
+    } catch (e) {
+      showMessage("msg", e.message, true);
+      showToast(e.message, true);
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  }
+
+  loadFoods();
+</script>
+</body>
+</html>

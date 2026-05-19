@@ -1,0 +1,10 @@
+package com.zerohunger.repository;
+
+import com.zerohunger.model.FoodListing;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface FoodListingRepository extends JpaRepository<FoodListing, Long> {
+    List<FoodListing> findAllByOrderByExpiryTimeAsc();
+}

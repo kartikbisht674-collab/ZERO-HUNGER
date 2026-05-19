@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Listing</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h2>Food Listing</h2>
+        <div class="top-actions">
+            <button id="dashboardBtn" class="secondary">Dashboard</button>
+            <button class="secondary" onclick="logout()">Logout</button>
+        </div>
+        <p id="msg" class="message"></p>
+    </div>
+    <div id="foodGrid" class="grid"></div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+    const user = getUser();
+    if (!user) window.location.href = "/login.html";
+
+    document.getElementById("dashboardBtn").onclick = () => {
+        if (user.role === "DONOR") window.location.href = "/donor-dashboard.html";
+        else if (user.role === "NGO") window.location.href = "/ngo-dashboard.html";
+        else window.location.href = "/index.html";
+    };
+
+    function cardHtml(item) {
+        const canAccept = user.role === "NGO" && item.status === "AVAILABLE";
+        return `
+            <div class="card">
+                ${item.imageUrl ? `<img class="food-image" src="${item.imageUrl}" alt="${item.foodName}">` : `<div class="food-image"></div>`}
+                <h3>${item.foodName}</h3>
+                <p><strong>Donor:</strong> ${item.donorName}</p>
+                <p><strong>Quantity:</strong> ${item.quantity}</p>
+                <p><strong>Expiry:</strong> ${new Date(item.expiryTime).toLocaleString()}</p>
+                <p><strong>Status:</strong> ${item.status}</p>
+                ${canAccept ? `<button class="success" onclick="acceptFood(${item.id})">Accept</button>` : ""}
+            </div>
+        `;
+    }
+
+    async function loadFoods() {
+        try {
+            const foods = await api.get("/api/foods");
+            document.getElementById("foodGrid").innerHTML = foods.map(cardHtml).join("");
+        } catch (e) {
+            showMessage("msg", e.message, true);
+        }
+    }
+
+    async function acceptFood(id) {
+        try {
+            await api.postForm(`/api/ngo/accept/${id}?ngoId=${user.id}`, new FormData());
+            showMessage("msg", "Food accepted successfully");
+            await loadFoods();
+        } catch (e) {
+            showMessage("msg", e.message, true);
+        }
+    }
+
+    loadFoods();
+</script>
+</body>
+</html>

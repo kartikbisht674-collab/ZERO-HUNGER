@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Zero Hunger</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h2>Login</h2>
+        <input id="email" type="email" placeholder="Email">
+        <input id="password" type="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="window.location.href='/register.html'">Go to Register</button>
+        <p id="msg" class="message"></p>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+    async function login() {
+        try {
+            const body = await api.postJson("/api/auth/login", {
+                email: document.getElementById("email").value,
+                password: document.getElementById("password").value
+            });
+            saveUser(body);
+            if (body.role === "DONOR") window.location.href = "/donor-dashboard.html";
+            else if (body.role === "NGO") window.location.href = "/ngo-dashboard.html";
+            else window.location.href = "/food-listing.html";
+        } catch (e) {
+            showMessage("msg", e.message, true);
+        }
+    }
+</script>
+</body>
+</html>

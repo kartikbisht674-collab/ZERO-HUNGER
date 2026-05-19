@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NGO Dashboard</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h2>NGO Dashboard</h2>
+    <img
+      class="small-hero"
+      src="https://images.unsplash.com/photo-1469571486292-b53601020f90?auto=format&fit=crop&w=1200&q=80"
+      onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1000 420%22><defs><linearGradient id=%22g%22 x1=%220%22 x2=%221%22 y1=%220%22 y2=%221%22><stop offset=%220%25%22 stop-color=%222f7dff%22/><stop offset=%22100%25%22 stop-color=%2200b86b%22/></linearGradient></defs><rect width=%221000%22 height=%22420%22 fill=%22url(%23g)%22/><text x=%2250%22 y=%22215%22 fill=%22white%22 font-size=%2248%22 font-family=%22Arial%22>NGO Food Rescue Dashboard</text></svg>';"
+      alt="Community volunteers helping with food support"
+    >
+    <div class="big-banner">Discover available food and accept within seconds.</div>
+    <p id="welcome" class="lead"></p>
+    <div class="top-actions">
+      <button onclick="window.location.href='./food-listing.html'">Find Food</button>
+      <button class="success" id="refreshBtn" onclick="loadDashboard(this)">Refresh Dashboard</button>
+      <button class="secondary" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="card dashboard-tile">
+      <h3>Available Foods</h3>
+      <p class="dashboard-value" id="availableCount">0</p>
+      <p class="dashboard-note">Ready to collect now</p>
+    </div>
+    <div class="card dashboard-tile">
+      <h3>Accepted Foods</h3>
+      <p class="dashboard-value" id="acceptedCount">0</p>
+      <p class="dashboard-note">Already assigned to NGOs</p>
+    </div>
+    <div class="card dashboard-tile">
+      <h3>Active Donors</h3>
+      <p class="dashboard-value" id="donorCount">0</p>
+      <p class="dashboard-note">People and restaurants contributing</p>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="card">
+      <h3>Pickup Location Path</h3>
+      <img
+        class="inline-photo"
+        src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1200&q=80"
+        onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1000 300%22><rect width=%221000%22 height=%22300%22 fill=%22%23e8f1ff%22/><text x=%2250%22 y=%22165%22 fill=%22%231b4478%22 font-size=%2242%22 font-family=%22Arial%22>Open Map to Reach Food Pickup Points</text></svg>';"
+        alt="Map route to food pickup locations"
+      >
+      <div class="top-actions">
+        <a class="link-button" href="https://www.google.com/maps/search/food+donation+near+me" target="_blank" rel="noopener noreferrer">Open Food Location Map</a>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Community Roles</h3>
+      <p class="dashboard-note">All contributors visible in one place.</p>
+      <div class="role-pills">
+        <span class="role-pill">NGOs</span>
+        <span class="role-pill">Restaurants</span>
+        <span class="role-pill">People Donating</span>
+      </div>
+      <p id="roleSummary" class="lead compact"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Latest Food Activity</h3>
+    <p class="dashboard-note">Most recent posts and statuses.</p>
+    <div id="recentFoods" class="mini-list"></div>
+    <p id="msg" class="message"></p>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+<script>
+  const user = getUser();
+  if (!user || user.role !== "NGO") window.location.href = "./login.html";
+  else document.getElementById("welcome").textContent = `Welcome, ${user.name}`;
+
+  function renderRecentFoods(items) {
+    const recent = items
+      .slice()
+      .sort((a, b) => new Date(b.expiryTime) - new Date(a.expiryTime))
+      .slice(0, 6);
+    const box = document.getElementById("recentFoods");
+    if (!recent.length) {
+      box.innerHTML = `<div class="mini-item">No food posts yet. Ask donors to add food listings.</div>`;
+      return;
+    }
+    box.innerHTML = recent.map((item) => `
+      <div class="mini-item">
+        <strong>${item.foodName}</strong> by ${item.donorName}
+        <span class="mini-meta">${item.quantity} | ${item.status}</span>
+      </div>
+    `).join("");
+  }
+
+  function updateStats(items) {
+    const available = items.filter((item) => item.status === "AVAILABLE").length;
+    const accepted = items.filter((item) => item.status === "ACCEPTED").length;
+    const donors = new Set(items.map((item) => item.donorName).filter(Boolean)).size;
+    const restaurants = items.filter((item) => /restaurant|hotel|cafe|kitchen/i.test(item.donorName || "")).length;
+
+    document.getElementById("availableCount").textContent = available;
+    document.getElementById("acceptedCount").textContent = accepted;
+    document.getElementById("donorCount").textContent = donors;
+    document.getElementById("roleSummary").textContent =
+      `${accepted} NGO collections completed, ${restaurants} restaurant contributions tracked.`;
+  }
+
+  async function loadDashboard(btn) {
+    try {
+      setButtonLoading(btn, true, "Refreshing...");
+      const foods = await api.get("/api/foods");
+      updateStats(foods);
+      renderRecentFoods(foods);
+      showMessage("msg", "Dashboard updated");
+    } catch (e) {
+      showMessage("msg", e.message, true);
+      showToast(e.message, true);
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

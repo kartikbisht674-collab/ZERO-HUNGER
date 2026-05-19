@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zero Hunger</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>Zero Hunger</h1>
+        <p>Food Waste to Food Needy Connector</p>
+        <div class="top-actions">
+            <button onclick="goToAuth('DONOR')">Donate Food</button>
+            <button class="success" onclick="goToAuth('NGO')">Find Food</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function goToAuth(role) {
+        localStorage.setItem("zhPreferredRole", role);
+        window.location.href = "/login.html";
+    }
+</script>
+</body>
+</html>

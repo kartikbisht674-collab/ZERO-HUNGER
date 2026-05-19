@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Food</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h2>Add Food</h2>
+        <input id="foodName" placeholder="Food Name">
+        <input id="quantity" placeholder="Quantity">
+        <input id="expiryTime" type="datetime-local">
+        <input id="image" type="file" accept="image/*">
+        <button onclick="addFood()">Submit</button>
+        <button class="secondary" onclick="window.location.href='/donor-dashboard.html'">Back</button>
+        <p id="msg" class="message"></p>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+    const user = getUser();
+    if (!user || user.role !== "DONOR") window.location.href = "/login.html";
+
+    async function addFood() {
+        try {
+            const form = new FormData();
+            form.append("donorId", user.id);
+            form.append("foodName", document.getElementById("foodName").value);
+            form.append("quantity", document.getElementById("quantity").value);
+            const dt = document.getElementById("expiryTime").value;
+            if (!dt) throw new Error("Please select expiry time");
+            form.append("expiryTime", `${dt}:00`);
+            const image = document.getElementById("image").files[0];
+            if (image) form.append("image", image);
+
+            await api.postForm("/api/donor/add-food", form);
+            showMessage("msg", "Food added successfully");
+            setTimeout(() => window.location.href = "/food-listing.html", 900);
+        } catch (e) {
+            showMessage("msg", e.message, true);
+        }
+    }
+</script>
+</body>
+</html>
